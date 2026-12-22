@@ -22,3 +22,7 @@ target/
 /PROGRESS.md
 /ROADMAP.md
 /.agents/skills/recallos-milestone/
+
+# Generated browser extension bundles and test output
+/apps/extension/.wxt/
+/apps/extension/.output/
