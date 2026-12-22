@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RecallOS Chrome history export v1",
+  "description": "An authorized, sanitized regular-profile export. The desktop also enforces exact hosts, safe URL and title rules, a half-open window of at most seven days, and a 5 MiB input limit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "scope", "sourceNamespace", "startsAtMs", "endsAtMs", "coverage", "allowedHosts", "visits"],
+  "properties": {
+    "format": { "const": "recallos.chrome-history" },
+    "version": { "const": 1 },
+    "scope": { "const": "regular-local" },
+    "sourceNamespace": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+    "startsAtMs": { "$ref": "#/$defs/epochMs" },
+    "endsAtMs": { "$ref": "#/$defs/epochMs" },
+    "coverage": { "enum": ["complete", "partial"] },
+    "allowedHosts": {
+      "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true,
+      "items": { "type": "string", "minLength": 3, "maxLength": 253 }
+    },
+    "visits": {
+      "type": "array", "minItems": 1, "maxItems": 5000,
+      "items": { "$ref": "#/$defs/visit" }
+    }
+  },
+  "$defs": {
+    "epochMs": { "type": "integer", "minimum": 0, "maximum": 253402300799999 },
+    "visit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visitKey", "visitedAtMs", "safeUrl"],
+      "properties": {
+        "visitKey": { "type": "string", "pattern": "^[0-9]{1,20}$" },
+        "visitedAtMs": { "$ref": "#/$defs/epochMs" },
+        "safeUrl": { "type": "string", "pattern": "^https://", "maxLength": 1024 },
+        "title": { "type": ["string", "null"], "minLength": 1, "maxLength": 512 }
+      }
+    }
+  }
+}
