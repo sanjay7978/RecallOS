@@ -43,6 +43,10 @@ Search for `query planning` to find both visits in the example. Each keyword mus
 
 Open **Forget…** on a result to remove that visit, all visits to its host, or all visits from its Chrome source. Apply both dates to enable deletion by date range. **Clear library…** selects every visit. Review the count before confirming. Deletion applies across the selected scope, including visits outside the current results. Chrome history and export files are separate copies.
 
+## Recover a session
+
+Open **Sessions** to browse newest first, or select **View session** on a search hit. RecallOS groups visits from the same Chrome source until a gap of 30 minutes or more. The detail view shows the latest visit, unique resources, and the chronological visit timeline. Select **Show visits** on a resource to see its individual visits. **Open in browser** revalidates the stored address and hands it to your system browser.
+
 ## Contributing
 
 Read the [contribution guide](CONTRIBUTING.md) for the pull request workflow and the [security policy](SECURITY.md) for private vulnerability reporting.

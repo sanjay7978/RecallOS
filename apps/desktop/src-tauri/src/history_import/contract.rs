@@ -166,28 +166,16 @@ fn validate_record(
     {
         return Err(ImportError::InvalidExport);
     }
-    if record.safe_url.len() > 1_024
-        || record
-            .title
-            .as_deref()
-            .is_some_and(|title| !safe_title(title))
+    if record
+        .title
+        .as_deref()
+        .is_some_and(|title| !safe_title(title))
     {
         return Err(ImportError::UnsafeRecord);
     }
-    let url = Url::parse(&record.safe_url).map_err(|_| ImportError::UnsafeRecord)?;
-    let Some(Host::Domain(host)) = url.host() else {
-        return Err(ImportError::UnsafeRecord);
-    };
-    if url.scheme() != "https"
-        || url.as_str() != record.safe_url
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.port().is_some()
-        || url.query().is_some()
-        || url.fragment().is_some()
-        || !hosts.contains(host)
-        || !safe_path(url.path())
-    {
+    let url = validated_url(&record.safe_url)?;
+    let host = url.host_str().ok_or(ImportError::UnsafeRecord)?;
+    if !hosts.contains(host) {
         return Err(ImportError::UnsafeRecord);
     }
     Ok(Visit {
@@ -198,6 +186,29 @@ fn validate_record(
         path: url.path().to_owned(),
         title: record.title,
     })
+}
+
+pub(super) fn validated_url(raw: &str) -> Result<Url, ImportError> {
+    if raw.len() > 1_024 {
+        return Err(ImportError::UnsafeRecord);
+    }
+    let url = Url::parse(raw).map_err(|_| ImportError::UnsafeRecord)?;
+    let Some(Host::Domain(host)) = url.host() else {
+        return Err(ImportError::UnsafeRecord);
+    };
+    if url.scheme() != "https"
+        || url.as_str() != raw
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.port().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || !public_host_syntax(host)
+        || !safe_path(url.path())
+    {
+        return Err(ImportError::UnsafeRecord);
+    }
+    Ok(url)
 }
 
 fn public_host_syntax(host: &str) -> bool {

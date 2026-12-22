@@ -85,3 +85,11 @@ section {
 summary, button:enabled {
   cursor: pointer;
 }
+
+.session-list li {
+  margin-bottom: 1rem;
+}
+
+.session-list button + button {
+  margin-inline-start: 0.5rem;
+}

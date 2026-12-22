@@ -10,6 +10,9 @@
     "allow-search-library",
     "allow-preview-deletion",
     "allow-confirm-deletion",
-    "allow-cancel-deletion"
+    "allow-cancel-deletion",
+    "allow-list-sessions",
+    "allow-recover-session",
+    "allow-open-resource"
   ]
 }

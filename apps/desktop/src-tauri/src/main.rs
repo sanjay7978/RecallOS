@@ -4,7 +4,8 @@ use std::sync::Mutex;
 
 use recallos_desktop::{
     history_import::{
-        Deletion, ImportError, ImportResult, ImportService, Page, Preview, Scope, Search,
+        Deletion, ImportError, ImportResult, ImportService, Page, Preview, Scope, Search, Session,
+        SessionRequest, Timeline,
     },
     storage,
 };
@@ -102,6 +103,28 @@ async fn cancel_deletion(window: WebviewWindow, token: String) -> Result<(), Imp
     .await
 }
 
+#[tauri::command]
+async fn list_sessions(window: WebviewWindow, page: u32) -> Result<Timeline, ImportError> {
+    on_library_worker(window, move |service, _| service.timeline(page)).await
+}
+
+#[tauri::command]
+async fn recover_session(
+    window: WebviewWindow,
+    request: SessionRequest,
+) -> Result<Session, ImportError> {
+    on_library_worker(window, move |service, _| service.session(request)).await
+}
+
+#[tauri::command]
+async fn open_resource(window: WebviewWindow, visit_id: i64) -> Result<(), ImportError> {
+    on_library_worker(window, move |service, _| {
+        let url = service.resource_url(visit_id)?;
+        open::that_detached(url).map_err(|_| ImportError::CannotOpenResource)
+    })
+    .await
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -118,7 +141,10 @@ fn main() {
             search_library,
             preview_deletion,
             confirm_deletion,
-            cancel_deletion
+            cancel_deletion,
+            list_sessions,
+            recover_session,
+            open_resource
         ])
         .run(tauri::generate_context!())
         .expect("failed to start RecallOS");

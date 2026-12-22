@@ -9,6 +9,9 @@ fn main() {
             "preview_deletion",
             "confirm_deletion",
             "cancel_deletion",
+            "list_sessions",
+            "recover_session",
+            "open_resource",
         ]),
     ))
     .expect("failed to prepare RecallOS desktop build");

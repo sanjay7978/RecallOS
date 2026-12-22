@@ -9,24 +9,24 @@ const FIXTURE: &str = include_str!(concat!(
     "/../../../contracts/fixtures/chrome-history-v1.json"
 ));
 
-struct Workspace(PathBuf);
+pub(super) struct Workspace(PathBuf);
 
 impl Workspace {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let directory = env::temp_dir().join(format!("recallos-import-test-{}", Uuid::new_v4()));
         fs::create_dir(&directory).unwrap();
         Self(directory)
     }
 
-    fn library(&self) -> PathBuf {
+    pub(super) fn library(&self) -> PathBuf {
         self.0.join("library")
     }
 
-    fn db(&self) -> PathBuf {
+    pub(super) fn db(&self) -> PathBuf {
         self.library().join("library.sqlite")
     }
 
-    fn export(&self, contents: impl AsRef<[u8]>) -> PathBuf {
+    pub(super) fn export(&self, contents: impl AsRef<[u8]>) -> PathBuf {
         let destination = self.0.join("history.json");
         fs::write(&destination, contents).unwrap();
         destination
@@ -39,7 +39,7 @@ impl Drop for Workspace {
     }
 }
 
-fn fixture() -> Value {
+pub(super) fn fixture() -> Value {
     serde_json::from_str(FIXTURE).unwrap()
 }
 
