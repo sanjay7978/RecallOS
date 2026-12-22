@@ -11,5 +11,5 @@
 <!-- Record remaining issues and the next milestone. -->
 
 - [ ] This PR covers one milestone and contains two or three meaningful commits.
-- [ ] Progress and handoff reflect the verified outcome.
+- [ ] The PR describes the verified outcome and remaining follow-up.
 - [ ] Fixtures and artifacts contain only synthetic data.

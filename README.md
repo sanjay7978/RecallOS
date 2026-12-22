@@ -6,7 +6,7 @@ RecallOS is a local-first desktop project for recovering context from past resea
 
 ## Current status
 
-The Apple Silicon desktop foundation is ready. The app runs an in-memory SQLite FTS5 check and confirms that its webview blocks a restricted command. History import, persistent storage, and session recovery are on the roadmap.
+The Apple Silicon app runs an in-memory SQLite FTS5 check and confirms that its webview blocks a restricted command. The storage layer has a tested schema for sources, imports, visits and FTS5. The app will start using that schema when the import workflow is implemented.
 
 ## Build locally
 
@@ -31,16 +31,9 @@ open apps/desktop/src-tauri/target/release/bundle/macos/RecallOS.app
 
 Expect a SQLite FTS5 match and confirmation that the restricted command was blocked.
 
-## Project guide
+## Contributing
 
-| Document | Contents |
-| --- | --- |
-| [Product](PRODUCT.md) | Intended workflow and MVP scope |
-| [Architecture](ARCHITECTURE.md) | Data model, component boundaries, and privacy design |
-| [Decisions](DECISIONS.md) | Architectural choices and trade-offs |
-| [Roadmap](ROADMAP.md) | Milestones and acceptance checks |
-| [Progress](PROGRESS.md) and [handoff](HANDOFF.md) | Verified status and next assignment |
-| [Contributing](CONTRIBUTING.md) and [security](SECURITY.md) | Development, review, and private reporting |
+Read the [contribution guide](CONTRIBUTING.md) for the pull request workflow and the [security policy](SECURITY.md) for private vulnerability reporting.
 
 ## Copyright
 

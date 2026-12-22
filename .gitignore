@@ -12,3 +12,13 @@ target/
 *.sqlite3-*
 *.db
 *.db-*
+
+# Local project planning and agent notes
+/AGENTS.md
+/ARCHITECTURE.md
+/DECISIONS.md
+/HANDOFF.md
+/PRODUCT.md
+/PROGRESS.md
+/ROADMAP.md
+/.agents/skills/recallos-milestone/
