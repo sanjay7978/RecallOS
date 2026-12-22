@@ -1,11 +1,15 @@
 {
   "identifier": "main",
-  "description": "Allow the local main window to run the storage diagnostic and review a history import.",
+  "description": "Allow the local main window to run the storage diagnostic and manage local imports, search and deletion.",
   "windows": ["main"],
   "permissions": [
     "allow-probe-storage",
     "allow-preview-import",
     "allow-cancel-import",
-    "allow-confirm-import"
+    "allow-confirm-import",
+    "allow-search-library",
+    "allow-preview-deletion",
+    "allow-confirm-deletion",
+    "allow-cancel-deletion"
   ]
 }

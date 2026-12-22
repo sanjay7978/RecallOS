@@ -5,6 +5,10 @@ fn main() {
             "preview_import",
             "cancel_import",
             "confirm_import",
+            "search_library",
+            "preview_deletion",
+            "confirm_deletion",
+            "cancel_deletion",
         ]),
     ))
     .expect("failed to prepare RecallOS desktop build");

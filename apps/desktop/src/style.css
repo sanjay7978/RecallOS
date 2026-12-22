@@ -53,3 +53,35 @@ dd {
   gap: 0.65rem;
   margin-block: 0.65rem;
 }
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 0.75rem;
+  border: 0;
+  padding: 0;
+}
+
+.filters label {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.filters input, button {
+  font: inherit;
+  padding: 0.35rem 0.6rem;
+  min-width: 0;
+}
+
+.hits li {
+  margin-bottom: 1rem;
+}
+
+section {
+  overflow-wrap: anywhere;
+}
+
+summary, button:enabled {
+  cursor: pointer;
+}

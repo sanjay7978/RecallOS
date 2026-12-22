@@ -42,7 +42,7 @@ function displayError(error: unknown) {
     : "The import could not be completed.";
 }
 
-export function ImportHistory() {
+export function ImportHistory({ onImport }: { onImport: () => void }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [authorized, setAuthorized] = useState(false);
@@ -83,6 +83,7 @@ export function ImportHistory() {
     try {
       if (action === "confirm_import") {
         const result = await invoke<ImportResult>(action, { token: preview.token, authorized });
+        onImport();
         setStatus(`Imported ${result.inserted} new visits. ${result.alreadyImported} already in the library.`);
       } else {
         await invoke(action, { token: preview.token });
@@ -146,7 +147,7 @@ export function ImportHistory() {
           )}
           <p>
             An export file cannot prove its origin. Only confirm an export you authorized.
-            Your copy of the file remains outside RecallOS. This preview expires in {preview.expiresInSeconds / 60} minutes.
+            Visits stay on this Mac until you delete them. Your export stays outside RecallOS. This preview expires in {preview.expiresInSeconds / 60} minutes.
           </p>
           <label>
             <input type="checkbox" checked={authorized} disabled={busy} onChange={(event) => setAuthorized(event.target.checked)} />

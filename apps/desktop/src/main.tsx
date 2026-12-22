@@ -1,3 +1,4 @@
+import { Library } from "./library";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -5,6 +6,8 @@ import { ImportHistory } from "./import-history";
 import "./style.css";
 
 function App() {
+  const [deletions, setDeletions] = useState(0);
+  const [revision, setRevision] = useState(0);
   const [storage, setStorage] = useState("Checking SQLite…");
   const [permissions, setPermissions] = useState("Checking desktop permissions…");
 
@@ -31,11 +34,15 @@ function App() {
   return (
     <main>
       <h1>RecallOS</h1>
-      <ul aria-live="polite">
-        <li>{storage}</li>
-        <li>{permissions}</li>
-      </ul>
-      <ImportHistory />
+      <Library key={revision} onDelete={() => setDeletions(value => value + 1)} />
+      <ImportHistory key={`import-${deletions}`} onImport={() => setRevision(value => value + 1)} />
+      <details>
+        <summary>Diagnostics</summary>
+        <ul aria-live="polite">
+          <li>{storage}</li>
+          <li>{permissions}</li>
+        </ul>
+      </details>
     </main>
   );
 }
