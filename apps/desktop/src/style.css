@@ -17,3 +17,39 @@ main {
 ul {
   padding-inline-start: 1.25rem;
 }
+
+section {
+  border-top: 1px solid currentColor;
+  padding-block: 1rem;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  margin-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+
+.visit-preview {
+  max-height: 14rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.visit-preview li + li {
+  margin-block-start: 0.65rem;
+}
+
+.visit-preview span {
+  display: block;
+}
+
+.import-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-block: 0.65rem;
+}

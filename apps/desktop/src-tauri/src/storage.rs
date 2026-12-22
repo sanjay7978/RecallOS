@@ -1,6 +1,7 @@
 mod schema;
 
 pub use schema::{OpenLibraryError, open_library, rebuild_visit_index};
+pub(crate) use schema::{apply_migrations, configure_connection, read_schema_version};
 
 use rusqlite::Connection;
 

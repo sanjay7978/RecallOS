@@ -2,6 +2,10 @@
 
 Use the setup and verification commands in the [README](README.md). Use the assigned milestone's acceptance checks to define the pull request scope.
 
+## GitHub checks
+
+Pull requests run the frontend type-check, production asset build, and Rust tests on Linux. Pushes to `main` and manual **Desktop CI** runs also test and compile the macOS desktop executable.
+
 ## Milestone pull requests
 
 1. Start from current `main` on a branch named `milestone/mNN-short-name`.

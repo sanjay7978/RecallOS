@@ -1,0 +1,23 @@
+{
+  "format": "recallos.chrome-history",
+  "version": 1,
+  "scope": "regular-local",
+  "sourceNamespace": "8cc37c3e-92ee-4a36-963e-f049266dc971",
+  "startsAtMs": 1767225600000,
+  "endsAtMs": 1767312000000,
+  "coverage": "partial",
+  "allowedHosts": ["example.com"],
+  "visits": [
+    {
+      "visitKey": "101",
+      "visitedAtMs": 1767225900000,
+      "safeUrl": "https://example.com/guides/query-planning",
+      "title": "Synthetic query planning guide"
+    },
+    {
+      "visitKey": "102",
+      "visitedAtMs": 1767227400000,
+      "safeUrl": "https://example.com/guides/query-planning"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 use std::{fmt, path::Path};
 
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 const MIGRATIONS: &[&str] = &[include_str!("../../migrations/0001_library.sql")];
 const LIBRARY_VERSION: i64 = MIGRATIONS.len() as i64;
@@ -48,11 +48,19 @@ impl From<rusqlite::Error> for OpenLibraryError {
 /// Call on the database worker so opening and migration stay off the UI thread.
 pub fn open_library(path: &Path) -> Result<Connection, OpenLibraryError> {
     let mut connection = Connection::open(path)?;
-    connection.pragma_update(None, "foreign_keys", true)?;
-
+    configure_connection(&connection)?;
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let version: i64 = transaction.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    apply_migrations(&transaction)?;
+    transaction.commit()?;
+    Ok(connection)
+}
 
+pub(crate) fn configure_connection(connection: &Connection) -> rusqlite::Result<()> {
+    connection.pragma_update(None, "foreign_keys", true)
+}
+
+pub(crate) fn read_schema_version(connection: &Connection) -> Result<i64, OpenLibraryError> {
+    let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if !(0..=LIBRARY_VERSION).contains(&version) {
         return Err(OpenLibraryError::UnsupportedVersion {
             found: version,
@@ -62,7 +70,7 @@ pub fn open_library(path: &Path) -> Result<Connection, OpenLibraryError> {
 
     if version == 0 {
         let has_schema: bool =
-            transaction.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema)", [], |row| {
+            connection.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema)", [], |row| {
                 row.get(0)
             })?;
         if has_schema {
@@ -70,13 +78,17 @@ pub fn open_library(path: &Path) -> Result<Connection, OpenLibraryError> {
         }
     }
 
+    Ok(version)
+}
+
+pub(crate) fn apply_migrations(transaction: &Transaction<'_>) -> Result<(), OpenLibraryError> {
+    let version = read_schema_version(transaction)?;
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(version as usize) {
         transaction.execute_batch(sql)?;
         transaction.pragma_update(None, "user_version", (index + 1) as i64)?;
     }
 
-    transaction.commit()?;
-    Ok(connection)
+    Ok(())
 }
 
 /// Regenerate FTS entries from the authoritative visits. The single SQLite

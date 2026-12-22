@@ -1,6 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use recallos_desktop::storage;
+use std::sync::Mutex;
+
+use recallos_desktop::{
+    history_import::{ImportError, ImportResult, ImportService, Preview},
+    storage,
+};
+use tauri::{Manager, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
 async fn probe_storage() -> Result<String, &'static str> {
@@ -9,9 +16,74 @@ async fn probe_storage() -> Result<String, &'static str> {
         .map_err(|_| storage::PROBE_ERROR)?
 }
 
+async fn on_import_worker<T: Send + 'static>(
+    window: WebviewWindow,
+    work: impl FnOnce(&mut ImportService, &WebviewWindow) -> Result<T, ImportError> + Send + 'static,
+) -> Result<T, ImportError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = window.state::<Mutex<ImportService>>();
+        let mut service = state.lock().map_err(|_| ImportError::LibraryUnavailable)?;
+        work(&mut service, &window)
+    })
+    .await
+    .map_err(|_| ImportError::LibraryUnavailable)?
+}
+
+#[tauri::command]
+async fn preview_import(window: WebviewWindow) -> Result<Option<Preview>, ImportError> {
+    on_import_worker(window, |service, window| {
+        service.clear_preview();
+        let selected = window
+            .dialog()
+            .file()
+            .set_parent(window)
+            .set_title("Choose a RecallOS history export")
+            .add_filter("RecallOS history export", &["json"])
+            .blocking_pick_file();
+        let Some(selected) = selected else {
+            return Ok(None);
+        };
+        let path = selected.into_path().map_err(|_| ImportError::CannotRead)?;
+        service.preview(window.label(), &path).map(Some)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn cancel_import(window: WebviewWindow, token: String) -> Result<(), ImportError> {
+    on_import_worker(window, move |service, window| {
+        service.cancel(window.label(), &token);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn confirm_import(
+    window: WebviewWindow,
+    token: String,
+    authorized: bool,
+) -> Result<ImportResult, ImportError> {
+    on_import_worker(window, move |service, window| {
+        service.confirm(window.label(), &token, authorized)
+    })
+    .await
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![probe_storage])
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let directory = app.path().app_data_dir()?.join("library");
+            app.manage(Mutex::new(ImportService::new(directory)));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            probe_storage,
+            preview_import,
+            cancel_import,
+            confirm_import
+        ])
         .run(tauri::generate_context!())
         .expect("failed to start RecallOS");
 }

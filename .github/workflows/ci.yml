@@ -2,16 +2,26 @@ name: Desktop CI
 
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
+
+concurrency:
+  group: desktop-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   desktop:
-    name: macOS desktop checks
-    runs-on: macos-15
+    name: Desktop checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Validate every PR on Linux. Validate macOS on main and manual runs.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-15"]') }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -20,6 +30,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Install JavaScript dependencies
         run: |
           npm install --global pnpm@11.25.0
@@ -30,3 +46,6 @@ jobs:
           pnpm --filter @recallos/desktop build
       - name: Test Rust storage
         run: cargo test --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Build macOS release executable
+        if: runner.os == 'macOS'
+        run: cargo build --locked --release --features tauri/custom-protocol --manifest-path apps/desktop/src-tauri/Cargo.toml

@@ -1,6 +1,11 @@
 {
   "identifier": "main",
-  "description": "Allow the local main window to run the in-memory storage diagnostic.",
+  "description": "Allow the local main window to run the storage diagnostic and review a history import.",
   "windows": ["main"],
-  "permissions": ["allow-probe-storage"]
+  "permissions": [
+    "allow-probe-storage",
+    "allow-preview-import",
+    "allow-cancel-import",
+    "allow-confirm-import"
+  ]
 }
