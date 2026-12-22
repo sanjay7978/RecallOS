@@ -1,0 +1,32 @@
+name: Desktop CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: macOS desktop checks
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install JavaScript dependencies
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Check UI and build assets
+        run: |
+          pnpm --filter @recallos/desktop typecheck
+          pnpm --filter @recallos/desktop build
+      - name: Test Rust storage
+        run: cargo test --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml
