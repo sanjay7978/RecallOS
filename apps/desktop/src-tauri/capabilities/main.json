@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "Allow the local main window to run the in-memory storage diagnostic.",
+  "windows": ["main"],
+  "permissions": ["allow-probe-storage"]
+}
