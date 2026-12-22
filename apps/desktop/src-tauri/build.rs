@@ -12,6 +12,8 @@ fn main() {
             "list_sessions",
             "recover_session",
             "open_resource",
+            "list_session_notes",
+            "save_cited_note",
         ]),
     ))
     .expect("failed to prepare RecallOS desktop build");

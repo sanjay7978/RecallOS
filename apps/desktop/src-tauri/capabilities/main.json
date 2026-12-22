@@ -13,6 +13,8 @@
     "allow-cancel-deletion",
     "allow-list-sessions",
     "allow-recover-session",
-    "allow-open-resource"
+    "allow-open-resource",
+    "allow-list-session-notes",
+    "allow-save-cited-note"
   ]
 }

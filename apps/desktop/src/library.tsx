@@ -23,7 +23,7 @@ type Scope =
   | { kind: "range"; start: number; end: number }
   | { kind: "source"; source: string }
   | { kind: "all" };
-type Preview = { token: string; count: number };
+type Preview = { token: string; count: number; noteCount: number };
 const defaults = { query: "", host: "", from: "", through: "", page: 0 };
 
 function midnight(day: string, next = false) {
@@ -105,6 +105,10 @@ export function Library({ onDelete, onSession }: {
     <section aria-label="Confirm deletion">
       <h2>Delete {review.count} visits?</h2>
       <p>{review.label}</p>
+      {review.noteCount > 0 && <p>
+        {review.noteCount} {review.noteCount === 1 ? "cited note will" : "cited notes will"} also be deleted,
+        including notes that also cite visits outside this scope.
+      </p>}
       <p>This applies across the library, including visits outside your search results.
         Deletion cannot be undone here. Chrome history and exported files stay intact.
         Importing those files again can restore deleted visits.</p>

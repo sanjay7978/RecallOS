@@ -6,7 +6,7 @@ RecallOS is a local-first desktop project for recovering context from past resea
 
 ## Current status
 
-The Apple Silicon app can review and import a RecallOS history export, search the local SQLite library, and delete selected visits.
+The Apple Silicon app can import a RecallOS history export, search and manage local visits, and recover sessions with your cited notes.
 
 ## Build locally
 
@@ -46,6 +46,12 @@ Open **Forget…** on a result to remove that visit, all visits to its host, or 
 ## Recover a session
 
 Open **Sessions** to browse newest first, or select **View session** on a search hit. RecallOS groups visits from the same Chrome source until a gap of 30 minutes or more. The detail view shows the latest visit, unique resources, and the chronological visit timeline. Select **Show visits** on a resource to see its individual visits. **Open in browser** revalidates the stored address and hands it to your system browser.
+
+## Resume Anything
+
+Open a session and choose **Add cited note**. Record a decision, rejected alternative, open question, or next step. Use **Cite visit** in the timeline to attach at least one recorded visit before saving. Open a citation to return to its recorded visit. Citations stay attached to visits when session grouping changes.
+
+Resume Anything shows the recorded visits and your own statements. The deletion preview tells you how many notes will be removed with the selected visits. A note is removed in full when any of its citations is deleted.
 
 ## Contributing
 
