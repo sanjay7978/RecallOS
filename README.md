@@ -37,6 +37,28 @@ In RecallOS, select **Choose history export…** and open the [synthetic example
 
 Only use the [version 1 export format](contracts/chrome-history-v1.schema.json). RecallOS validates the file and requires source and host confirmation. The export remains a plaintext file outside the app. Use the synthetic example for development and testing.
 
+## Build the Chrome exporter
+
+Use Chrome 115 or later. For development, install the unpacked extension in a disposable regular profile with synthetic history.
+
+```sh
+pnpm --filter @recallos/extension build
+```
+
+Open **Extensions** → **Manage Extensions**, turn on **Developer mode**, and load `apps/extension/.output/chrome-mv3` using **Load unpacked**. Click the RecallOS toolbar entry, enter a time window and exact host names, and select **Prepare preview**. Chrome prompts for broad history access. The exporter keeps the preview in memory and releases that permission before review. Review the rows, download the JSON file to a local folder, and choose it in the desktop app. Close the exporter to discard an unfinished preview.
+
+Page titles are optional and off by default. Chrome may return incomplete history, especially for a wide range. The exporter excludes synced and unknown visits and strips URL queries and fragments. Review the output before saving it.
+
+Run the automated tests with a dedicated Playwright Chromium build.
+
+```sh
+pnpm --filter @recallos/extension test
+pnpm --filter @recallos/extension exec playwright install chromium --no-shell
+pnpm --filter @recallos/extension test:browser
+```
+
+The browser test loads the production build in a temporary profile. It uses synthetic history and simulated permission responses. To exercise Chrome's own prompt, first deny it in the disposable profile, then try again and grant it. Confirm that the preview is filtered and access is released. Close the exporter during another attempt and reopen it to confirm the preview was discarded.
+
 ## Search and manage visits
 
 Search for `query planning` to find both visits in the example. Each keyword must appear in the title, host or path. Clear the keywords to browse newest first. An exact host filter excludes subdomains. The date filters include both selected days in your local time zone.

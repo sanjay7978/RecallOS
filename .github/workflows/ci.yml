@@ -44,6 +44,16 @@ jobs:
         run: |
           pnpm --filter @recallos/desktop typecheck
           pnpm --filter @recallos/desktop build
+      - name: Check and build Chrome exporter
+        run: |
+          pnpm --filter @recallos/extension typecheck
+          pnpm --filter @recallos/extension test
+          pnpm --filter @recallos/extension build
+      - name: Test unpacked exporter in Chromium
+        if: runner.os == 'Linux'
+        run: |
+          pnpm --filter @recallos/extension exec playwright install --with-deps chromium --no-shell
+          pnpm --filter @recallos/extension test:browser
       - name: Test Rust storage
         run: cargo test --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml
       - name: Build macOS release executable
