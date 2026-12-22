@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { ImportHistory } from "./import-history";
 import "./style.css";
 
 function App() {
@@ -34,6 +35,7 @@ function App() {
         <li>{storage}</li>
         <li>{permissions}</li>
       </ul>
+      <ImportHistory />
     </main>
   );
 }

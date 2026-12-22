@@ -6,7 +6,7 @@ RecallOS is a local-first desktop project for recovering context from past resea
 
 ## Current status
 
-The Apple Silicon app runs an in-memory SQLite FTS5 check and confirms that its webview blocks a restricted command. The storage layer has a tested schema for sources, imports, visits and FTS5. The app will start using that schema when the import workflow is implemented.
+The Apple Silicon app can review and import a RecallOS history export into a local SQLite library. The browser exporter and library search are upcoming milestones.
 
 ## Build locally
 
@@ -30,6 +30,12 @@ open apps/desktop/src-tauri/target/release/bundle/macos/RecallOS.app
 ```
 
 Expect a SQLite FTS5 match and confirmation that the restricted command was blocked.
+
+## Try an import
+
+In RecallOS, select **Choose history export…** and open the [synthetic example](contracts/fixtures/chrome-history-v1.json). The preview shows the source, allowed hosts, date range, coverage and visit counts. Cancel to discard it or confirm to save the reviewed batch. Reimporting the same file should report zero new visits.
+
+Only use the [version 1 export format](contracts/chrome-history-v1.schema.json). RecallOS validates the file and requires source and host confirmation. The export remains a plaintext file outside the app. Use the synthetic example for development and testing.
 
 ## Contributing
 
