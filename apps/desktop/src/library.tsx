@@ -32,7 +32,10 @@ function midnight(day: string, next = false) {
   return date.getTime();
 }
 
-export function Library({ onDelete }: { onDelete: () => void }) {
+export function Library({ onDelete, onSession }: {
+  onDelete: () => void;
+  onSession: (anchor: number) => void;
+}) {
   const [filters, setFilters] = useState(defaults);
   const [search, setSearch] = useState(defaults);
   const [page, setPage] = useState<Page>();
@@ -152,6 +155,7 @@ export function Library({ onDelete }: { onDelete: () => void }) {
                 <strong>{hit.title ?? hit.host}</strong>
                 <div>{hit.url}</div>
                 <div>{new Date(hit.time).toLocaleString()} · Chrome {hit.source}</div>
+                <button type="button" onClick={() => onSession(hit.id)}>View session</button>
                 <details>
                   <summary>Forget…</summary>
                   <div className="import-actions">
