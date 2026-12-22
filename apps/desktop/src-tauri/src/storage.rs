@@ -1,8 +1,12 @@
+mod schema;
+
+pub use schema::{OpenLibraryError, open_library, rebuild_visit_index};
+
 use rusqlite::Connection;
 
-pub(crate) const PROBE_ERROR: &str = "The SQLite FTS5 diagnostic failed.";
+pub const PROBE_ERROR: &str = "The SQLite FTS5 diagnostic failed.";
 
-pub(crate) fn probe() -> Result<String, &'static str> {
+pub fn probe() -> Result<String, &'static str> {
     let connection = Connection::open_in_memory().map_err(|_| PROBE_ERROR)?;
     verify_fts5(&connection)
 }
@@ -32,7 +36,7 @@ fn verify_fts5(connection: &Connection) -> Result<String, &'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{probe, verify_fts5, Connection, PROBE_ERROR};
+    use super::{Connection, PROBE_ERROR, probe, verify_fts5};
 
     #[test]
     fn bundled_sqlite_matches_the_synthetic_record() {

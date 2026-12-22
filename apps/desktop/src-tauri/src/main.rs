@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod storage;
+use recallos_desktop::storage;
 
 #[tauri::command]
 async fn probe_storage() -> Result<String, &'static str> {
