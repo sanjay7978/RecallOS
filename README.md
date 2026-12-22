@@ -31,16 +31,9 @@ open apps/desktop/src-tauri/target/release/bundle/macos/RecallOS.app
 
 Expect a SQLite FTS5 match and confirmation that the restricted command was blocked.
 
-## Project guide
+## Contributing
 
-| Document | Contents |
-| --- | --- |
-| [Product](PRODUCT.md) | Intended workflow and MVP scope |
-| [Architecture](ARCHITECTURE.md) | Data model, component boundaries, and privacy design |
-| [Decisions](DECISIONS.md) | Architectural choices and trade-offs |
-| [Roadmap](ROADMAP.md) | Milestones and acceptance checks |
-| [Progress](PROGRESS.md) and [handoff](HANDOFF.md) | Verified status and next assignment |
-| [Contributing](CONTRIBUTING.md) and [security](SECURITY.md) | Development, review, and private reporting |
+Read the [contribution guide](CONTRIBUTING.md) for the pull request workflow and the [security policy](SECURITY.md) for private vulnerability reporting.
 
 ## Copyright
 
