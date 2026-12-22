@@ -1,3 +1,4 @@
+pub mod controls;
 use std::{
     fs::{self, DirBuilder, OpenOptions},
     io::ErrorKind,
@@ -64,6 +65,7 @@ pub struct ImportService {
     directory: PathBuf,
     connection: Option<Connection>,
     pending: Option<PendingPreview>,
+    deletion: Option<controls::PendingDeletion>,
 }
 
 impl ImportService {
@@ -72,6 +74,7 @@ impl ImportService {
             directory,
             connection: None,
             pending: None,
+            deletion: None,
         }
     }
 
@@ -182,6 +185,7 @@ impl ImportService {
         let plan = plan_import(&transaction, &pending.export)?;
         let result = write_import(&transaction, &pending.export, &plan)?;
         transaction.commit()?;
+        self.deletion = None;
         Ok(result)
     }
 

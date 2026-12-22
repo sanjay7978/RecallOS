@@ -403,3 +403,226 @@ fn abrupt_process_exit_before_commit_leaves_no_partial_import() {
     service.confirm("main", &preview.token, true).unwrap();
     assert_eq!(counts(&workspace.db()), (1, 1, 2, 2));
 }
+
+use super::controls::{Scope, Search};
+
+fn populate(workspace: &Workspace) -> ImportService {
+    let mut service = ImportService::new(workspace.library());
+    let mut export = fixture();
+    export["visits"][0]["title"] = json!("Café 東京");
+    for index in 0..2 {
+        if index == 1 {
+            export["sourceNamespace"] = json!("8cc37c3e-92ee-4a36-963e-f049266dc972");
+            export["allowedHosts"] = json!(["docs.example.com"]);
+            for visit in export["visits"].as_array_mut().unwrap() {
+                visit["safeUrl"] = json!("https://docs.example.com/guides/query-planning");
+            }
+        }
+        let preview = service
+            .preview("main", &workspace.export(export.to_string()))
+            .unwrap();
+        service.confirm("main", &preview.token, true).unwrap();
+    }
+    service
+}
+
+fn search_for(query: &str) -> Search {
+    Search {
+        query: query.to_owned(),
+        ..Search::default()
+    }
+}
+
+#[test]
+fn search_handles_unicode_punctuation_exact_hosts_and_half_open_dates() {
+    let workspace = Workspace::new();
+    let mut service = ImportService::new(workspace.library());
+    assert_eq!(service.search(Search::default()).unwrap().total, 0);
+    assert!(!workspace.library().exists());
+    let mut service = populate(&workspace);
+    for (text, expected) in [
+        ("café 東京", 2),
+        ("Cafe", 2),
+        ("query-planning", 4),
+        ("docs.example.com", 2),
+        ("!!!", 0),
+        ("missing", 0),
+        ("OR *", 0),
+        ("   ", 4),
+    ] {
+        assert_eq!(
+            service.search(search_for(text)).unwrap().matches,
+            expected,
+            "{text}"
+        );
+    }
+    let page = service
+        .search(Search {
+            host: "EXAMPLE.COM".into(),
+            start: Some(1767225900000),
+            end: Some(1767227400000),
+            ..search_for("planning")
+        })
+        .unwrap();
+    assert_eq!((page.total, page.matches, page.rows.len()), (4, 1, 1));
+    assert_eq!(page.rows[0].host, "example.com");
+    assert_eq!(
+        service.search(search_for(&"x".repeat(513))).err(),
+        Some(ImportError::InvalidFilter)
+    );
+    assert_eq!(
+        service
+            .search(Search {
+                start: Some(20),
+                end: Some(10),
+                ..Search::default()
+            })
+            .err(),
+        Some(ImportError::InvalidFilter)
+    );
+}
+
+#[test]
+fn paging_breaks_tied_ranks_and_times_by_id() {
+    let workspace = Workspace::new();
+    let mut service = ImportService::new(workspace.library());
+    let mut export = fixture();
+    export["visits"] = Value::Array(
+        (1..=51)
+            .map(|id| {
+                let mut record = export["visits"][0].clone();
+                record["visitKey"] = json!(id.to_string());
+                record
+            })
+            .collect(),
+    );
+    let preview = service
+        .preview("main", &workspace.export(export.to_string()))
+        .unwrap();
+    service.confirm("main", &preview.token, true).unwrap();
+    for query in ["", "planning"] {
+        let mut ids = vec![];
+        for page in 0..4 {
+            let result = service
+                .search(Search {
+                    page,
+                    ..search_for(query)
+                })
+                .unwrap();
+            assert_eq!(result.matches, 51);
+            assert!(result.rows.len() <= 25);
+            ids.extend(result.rows.into_iter().map(|hit| hit.id));
+        }
+        assert_eq!(ids, (1..=51).rev().collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn each_scope_deletes_exactly_the_reviewed_rows_and_cleans_orphans_after_restart() {
+    for (scope, removed, remaining_sources, remaining_titles) in [
+        (Scope::Visit { id: 1 }, 1, 2, 1),
+        (
+            Scope::Host {
+                host: "example.com".into(),
+            },
+            2,
+            1,
+            1,
+        ),
+        (
+            Scope::Range {
+                start: 1767225900000,
+                end: 1767227400000,
+            },
+            2,
+            2,
+            0,
+        ),
+        (
+            Scope::Source {
+                source: "8cc37c3e-92ee-4a36-963e-f049266dc972".into(),
+            },
+            2,
+            1,
+            1,
+        ),
+        (Scope::All, 4, 0, 0),
+    ] {
+        let workspace = Workspace::new();
+        let mut service = populate(&workspace);
+        let preview = service.preview_deletion("main", scope).unwrap();
+        assert_eq!(preview.count, removed);
+        assert_eq!(counts(&workspace.db()), (2, 2, 4, 4));
+        assert_eq!(
+            service.confirm_deletion("main", &preview.token).unwrap(),
+            removed
+        );
+        assert_eq!(
+            service.confirm_deletion("main", &preview.token).err(),
+            Some(ImportError::StalePreview)
+        );
+        drop(service);
+        let remaining = 4 - removed as i64;
+        assert_eq!(
+            counts(&workspace.db()),
+            (remaining_sources, remaining_sources, remaining, remaining)
+        );
+        let mut reopened = ImportService::new(workspace.library());
+        assert_eq!(
+            reopened.search(search_for("東京")).unwrap().matches,
+            remaining_titles
+        );
+        assert_eq!(
+            reopened.search(search_for("planning")).unwrap().matches,
+            remaining
+        );
+    }
+}
+
+#[test]
+fn deletion_requires_live_window_token_and_invalidates_imports() {
+    let workspace = Workspace::new();
+    let mut service = populate(&workspace);
+    let canceled = service.preview_deletion("main", Scope::All).unwrap();
+    service.cancel_deletion("main", &canceled.token);
+    assert_eq!(
+        service.confirm_deletion("main", &canceled.token).err(),
+        Some(ImportError::StalePreview)
+    );
+    let stale = service.preview_deletion("main", Scope::All).unwrap();
+    let other = Connection::open(workspace.db()).unwrap();
+    other
+        .execute("UPDATE sources SET created_at_ms = created_at_ms + 1", [])
+        .unwrap();
+    assert_eq!(
+        service.confirm_deletion("main", &stale.token).err(),
+        Some(ImportError::StalePreview)
+    );
+    let import = service.preview("main", &workspace.export(FIXTURE)).unwrap();
+    let deletion = service.preview_deletion("main", Scope::All).unwrap();
+    assert_eq!(
+        service.confirm_deletion("other", &deletion.token).err(),
+        Some(ImportError::StalePreview)
+    );
+    assert_eq!(counts(&workspace.db()), (2, 2, 4, 4));
+    service.confirm_deletion("main", &deletion.token).unwrap();
+    assert_eq!(
+        service.confirm("main", &import.token, true).err(),
+        Some(ImportError::StalePreview)
+    );
+    assert_eq!(counts(&workspace.db()), (0, 0, 0, 0));
+}
+
+#[test]
+fn failed_cleanup_rolls_back_visits_and_index() {
+    let workspace = Workspace::new();
+    let mut service = populate(&workspace);
+    let other = Connection::open(workspace.db()).unwrap();
+    other.execute_batch("CREATE TRIGGER fail_cleanup BEFORE DELETE ON imports BEGIN SELECT RAISE(ABORT, 'fixture'); END;").unwrap();
+    let deletion = service.preview_deletion("main", Scope::All).unwrap();
+    assert_eq!(
+        service.confirm_deletion("main", &deletion.token).err(),
+        Some(ImportError::LibraryUnavailable)
+    );
+    assert_eq!(counts(&workspace.db()), (2, 2, 4, 4));
+}

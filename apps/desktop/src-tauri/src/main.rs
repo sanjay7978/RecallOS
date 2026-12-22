@@ -3,7 +3,9 @@
 use std::sync::Mutex;
 
 use recallos_desktop::{
-    history_import::{ImportError, ImportResult, ImportService, Preview},
+    history_import::{
+        Deletion, ImportError, ImportResult, ImportService, Page, Preview, Scope, Search,
+    },
     storage,
 };
 use tauri::{Manager, WebviewWindow};
@@ -16,7 +18,7 @@ async fn probe_storage() -> Result<String, &'static str> {
         .map_err(|_| storage::PROBE_ERROR)?
 }
 
-async fn on_import_worker<T: Send + 'static>(
+async fn on_library_worker<T: Send + 'static>(
     window: WebviewWindow,
     work: impl FnOnce(&mut ImportService, &WebviewWindow) -> Result<T, ImportError> + Send + 'static,
 ) -> Result<T, ImportError> {
@@ -31,7 +33,7 @@ async fn on_import_worker<T: Send + 'static>(
 
 #[tauri::command]
 async fn preview_import(window: WebviewWindow) -> Result<Option<Preview>, ImportError> {
-    on_import_worker(window, |service, window| {
+    on_library_worker(window, |service, window| {
         service.clear_preview();
         let selected = window
             .dialog()
@@ -51,7 +53,7 @@ async fn preview_import(window: WebviewWindow) -> Result<Option<Preview>, Import
 
 #[tauri::command]
 async fn cancel_import(window: WebviewWindow, token: String) -> Result<(), ImportError> {
-    on_import_worker(window, move |service, window| {
+    on_library_worker(window, move |service, window| {
         service.cancel(window.label(), &token);
         Ok(())
     })
@@ -64,8 +66,38 @@ async fn confirm_import(
     token: String,
     authorized: bool,
 ) -> Result<ImportResult, ImportError> {
-    on_import_worker(window, move |service, window| {
+    on_library_worker(window, move |service, window| {
         service.confirm(window.label(), &token, authorized)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn search_library(window: WebviewWindow, search: Search) -> Result<Page, ImportError> {
+    on_library_worker(window, move |service, _| service.search(search)).await
+}
+
+#[tauri::command]
+async fn preview_deletion(window: WebviewWindow, scope: Scope) -> Result<Deletion, ImportError> {
+    on_library_worker(window, move |service, window| {
+        service.preview_deletion(window.label(), scope)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn confirm_deletion(window: WebviewWindow, token: String) -> Result<usize, ImportError> {
+    on_library_worker(window, move |service, window| {
+        service.confirm_deletion(window.label(), &token)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn cancel_deletion(window: WebviewWindow, token: String) -> Result<(), ImportError> {
+    on_library_worker(window, move |service, window| {
+        service.cancel_deletion(window.label(), &token);
+        Ok(())
     })
     .await
 }
@@ -82,7 +114,11 @@ fn main() {
             probe_storage,
             preview_import,
             cancel_import,
-            confirm_import
+            confirm_import,
+            search_library,
+            preview_deletion,
+            confirm_deletion,
+            cancel_deletion
         ])
         .run(tauri::generate_context!())
         .expect("failed to start RecallOS");

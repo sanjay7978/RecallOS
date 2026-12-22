@@ -6,7 +6,7 @@ RecallOS is a local-first desktop project for recovering context from past resea
 
 ## Current status
 
-The Apple Silicon app can review and import a RecallOS history export into a local SQLite library. The browser exporter and library search are upcoming milestones.
+The Apple Silicon app can review and import a RecallOS history export, search the local SQLite library, and delete selected visits.
 
 ## Build locally
 
@@ -29,13 +29,19 @@ codesign --force --sign - apps/desktop/src-tauri/target/release/bundle/macos/Rec
 open apps/desktop/src-tauri/target/release/bundle/macos/RecallOS.app
 ```
 
-Expect a SQLite FTS5 match and confirmation that the restricted command was blocked.
+Open **Diagnostics** to check the SQLite FTS5 match and confirm that the restricted command was blocked.
 
 ## Try an import
 
 In RecallOS, select **Choose history export…** and open the [synthetic example](contracts/fixtures/chrome-history-v1.json). The preview shows the source, allowed hosts, date range, coverage and visit counts. Cancel to discard it or confirm to save the reviewed batch. Reimporting the same file should report zero new visits.
 
 Only use the [version 1 export format](contracts/chrome-history-v1.schema.json). RecallOS validates the file and requires source and host confirmation. The export remains a plaintext file outside the app. Use the synthetic example for development and testing.
+
+## Search and manage visits
+
+Search for `query planning` to find both visits in the example. Each keyword must appear in the title, host or path. Clear the keywords to browse newest first. An exact host filter excludes subdomains. The date filters include both selected days in your local time zone.
+
+Open **Forget…** on a result to remove that visit, all visits to its host, or all visits from its Chrome source. Apply both dates to enable deletion by date range. **Clear library…** selects every visit. Review the count before confirming. Deletion applies across the selected scope, including visits outside the current results. Chrome history and export files are separate copies.
 
 ## Contributing
 
