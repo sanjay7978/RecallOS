@@ -1,4 +1,5 @@
 pub mod controls;
+pub mod sessions;
 use std::{
     fs::{self, DirBuilder, OpenOptions},
     io::ErrorKind,
