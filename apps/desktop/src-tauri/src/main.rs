@@ -4,8 +4,8 @@ use std::sync::Mutex;
 
 use recallos_desktop::{
     history_import::{
-        Deletion, ImportError, ImportResult, ImportService, Page, Preview, Scope, Search, Session,
-        SessionRequest, Timeline,
+        Deletion, ImportError, ImportResult, ImportService, NoteDraft, NotesPage, Page, Preview,
+        Scope, Search, Session, SessionRequest, Timeline,
     },
     storage,
 };
@@ -125,6 +125,23 @@ async fn open_resource(window: WebviewWindow, visit_id: i64) -> Result<(), Impor
     .await
 }
 
+#[tauri::command]
+async fn list_session_notes(
+    window: WebviewWindow,
+    anchor: i64,
+    page: u32,
+) -> Result<NotesPage, ImportError> {
+    on_library_worker(window, move |service, _| {
+        service.session_notes(anchor, page)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn save_cited_note(window: WebviewWindow, draft: NoteDraft) -> Result<i64, ImportError> {
+    on_library_worker(window, move |service, _| service.save_note(draft)).await
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -144,7 +161,9 @@ fn main() {
             cancel_deletion,
             list_sessions,
             recover_session,
-            open_resource
+            open_resource,
+            list_session_notes,
+            save_cited_note
         ])
         .run(tauri::generate_context!())
         .expect("failed to start RecallOS");

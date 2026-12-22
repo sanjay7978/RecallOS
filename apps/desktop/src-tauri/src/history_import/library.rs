@@ -1,4 +1,5 @@
 pub mod controls;
+pub mod notes;
 pub mod sessions;
 use std::{
     fs::{self, DirBuilder, OpenOptions},
@@ -266,6 +267,14 @@ fn private_permissions(metadata: &fs::Metadata) -> bool {
     }
 }
 
+fn now_ms() -> Result<i64, ImportError> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|duration| i64::try_from(duration.as_millis()).ok())
+        .ok_or(ImportError::LibraryUnavailable)
+}
+
 fn data_version(connection: &Connection) -> rusqlite::Result<i64> {
     connection.pragma_query_value(None, "data_version", |row| row.get(0))
 }
@@ -341,11 +350,7 @@ fn write_import(
         });
     }
 
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|duration| i64::try_from(duration.as_millis()).ok())
-        .ok_or(ImportError::LibraryUnavailable)?;
+    let now = now_ms()?;
     let source_id = match plan.source_id {
         Some(id) => id,
         None => {

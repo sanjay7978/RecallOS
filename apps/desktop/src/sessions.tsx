@@ -1,3 +1,4 @@
+import { CitedNotes, type Draft } from "./cited-notes";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 
@@ -23,6 +24,7 @@ type Session = {
   start: number;
   end: number;
   recent: Visit;
+  anchorVisit: Visit;
   visits: Visit[];
   resources: { visit: Visit; visitCount: number }[];
   selectedUrl: string | null;
@@ -75,12 +77,12 @@ export function Sessions({ anchor, select }: {
   }, [anchor, page]);
 
   return <section aria-labelledby="sessions-heading">
-    <h2 id="sessions-heading" tabIndex={-1} ref={heading}>{anchor === undefined ? "Sessions" : "Session details"}</h2>
+    <h2 id="sessions-heading" tabIndex={-1} ref={heading}>{anchor === undefined ? "Sessions" : "Resume Anything"}</h2>
     <p>Estimated from visits in the same Chrome source. A gap of 30 minutes starts a new session.</p>
     {anchor !== undefined ? (
       <>
         <button type="button" onClick={() => select()}>Back to sessions</button>
-        <SessionDetails key={anchor} anchor={anchor} />
+        <SessionDetails key={anchor} anchor={anchor} select={select} />
       </>
     ) : (
       <>
@@ -106,7 +108,9 @@ export function Sessions({ anchor, select }: {
   </section>;
 }
 
-function SessionDetails({ anchor }: { anchor: number }) {
+function SessionDetails({ anchor, select }: { anchor: number; select: (id: number) => void }) {
+  const [draft, setDraft] = useState<Draft>();
+  const visitHeading = useRef<HTMLHeadingElement>(null);
   const [visitPage, setVisitPage] = useState(0);
   const [resourcePage, setResourcePage] = useState(0);
   const [resourceVisit, setResourceVisit] = useState<number>();
@@ -157,11 +161,26 @@ function SessionDetails({ anchor }: { anchor: number }) {
     </>;
   }
 
-  if (!result) return <p role="status">Loading session…</p>;
-  if (!result.data) return <p role="alert">{result.error}</p>;
-  const session = result.data;
+  function cite(visit: Visit) {
+    if (!draft) return null;
+    const alreadyCited = draft.citations.some(item => item.id === visit.id);
+    return <button type="button" disabled={draft.citations.length >= 20 || alreadyCited}
+      onClick={() => setDraft({ ...draft, citations: [...draft.citations, visit] })}>
+      {alreadyCited ? "Cited" : "Cite visit"}
+    </button>;
+  }
+
+  const session = result?.data;
   return <>
-    <p>{localTime(session.start)} – {localTime(session.end)} · Chrome {session.source}</p>
+    {session && <p>{localTime(session.start)} – {localTime(session.end)} · Chrome {session.source}</p>}
+    {!result?.error && <CitedNotes anchor={anchor} draft={draft} changeDraft={setDraft}
+      select={id => {
+        if (id === anchor) visitHeading.current?.focus();
+        else select(id);
+      }} />}
+    {!result && <p role="status">Loading session…</p>}
+    {result?.error && <p role="alert">{result.error}</p>}
+    {session && <>
     <h3>Most recent visit</h3>
     {address(session.recent)}
     {openError && <p role="alert">{openError}</p>}
@@ -179,7 +198,10 @@ function SessionDetails({ anchor }: { anchor: number }) {
     </ul>
     <Pager page={resourcePage} hasMore={session.hasMoreResources} move={setResourcePage} label="Resource pages" />
 
-    <h3>Visit timeline ({session.visitCount})</h3>
+    <h3 id="visit-timeline" tabIndex={-1} ref={visitHeading}>Visit timeline ({session.visitCount})</h3>
+    <p>Selected visit · {localTime(session.anchorVisit.time)}</p>
+    {address(session.anchorVisit)}
+    {cite(session.anchorVisit)}
     {session.selectedUrl && <p>{session.selectedUrl}{" "}
       <button type="button" onClick={() => showVisits()}>Show all visits in this session</button>
     </p>}
@@ -188,9 +210,11 @@ function SessionDetails({ anchor }: { anchor: number }) {
         <li key={visit.id}>
           <time dateTime={new Date(visit.time).toISOString()}>{localTime(visit.time)}</time>
           <div>{address(visit)}</div>
+          {cite(visit)}
         </li>
       ))}
     </ol>
     <Pager page={visitPage} hasMore={session.hasMoreVisits} move={setVisitPage} label="Visit pages" />
+    </>}
   </>;
 }
