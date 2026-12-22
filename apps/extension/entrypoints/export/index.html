@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RecallOS History Exporter</title>
+</head>
+<body>
+  <main>
+    <h1>Export Chrome visits</h1>
+    <p>Choose a time range and exact public hosts. Chrome requires access to your full history during preparation. RecallOS filters locally and releases that permission before review.</p>
+    <form id="scope">
+      <fieldset id="inputs" disabled>
+        <legend>Export scope</legend>
+        <label>Start (local time)<input id="from" type="datetime-local" required></label>
+        <label>End, excluded (local time)<input id="through" type="datetime-local" required></label>
+        <label>Exact hosts<textarea id="hosts" placeholder="example.com" rows="3" maxlength="16448" required></textarea></label>
+        <p>Use a range of up to seven days. List hosts separated by spaces or commas.</p>
+        <label class="check"><input id="titles" type="checkbox">Include screened page titles</label>
+        <button type="submit">Prepare preview</button>
+      </fieldset>
+    </form>
+    <p id="status" role="status">Checking exporter availability…</p>
+    <button id="cancel" type="button" hidden>Cancel preparation</button>
+
+    <section id="preview" aria-labelledby="review-heading" hidden>
+      <h2 id="review-heading">Review your export</h2>
+      <p id="review-scope"></p>
+      <p id="coverage"></p>
+      <ol id="visits"></ol>
+      <nav id="pagination" aria-label="Preview pages" hidden>
+        <button id="previous" type="button">Previous</button>
+        <span id="page"></span>
+        <button id="next" type="button">Next</button>
+      </nav>
+      <p>This file is plaintext. Use a local, unsynced folder and remove the file after importing it into RecallOS.</p>
+      <button id="save" type="button">Download reviewed export</button>
+      <button id="discard" type="button">Discard preview</button>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
