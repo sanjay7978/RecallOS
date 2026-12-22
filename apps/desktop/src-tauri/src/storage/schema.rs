@@ -2,7 +2,10 @@ use std::{fmt, path::Path};
 
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
-const MIGRATIONS: &[&str] = &[include_str!("../../migrations/0001_library.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../migrations/0001_library.sql"),
+    include_str!("../../migrations/0002_cited_notes.sql"),
+];
 const LIBRARY_VERSION: i64 = MIGRATIONS.len() as i64;
 
 #[derive(Debug)]

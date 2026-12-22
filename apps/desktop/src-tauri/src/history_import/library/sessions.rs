@@ -55,6 +55,7 @@ pub struct Session {
     start: i64,
     end: i64,
     recent: Visit,
+    anchor_visit: Visit,
     visits: Vec<Visit>,
     resources: Vec<Resource>,
     selected_url: Option<String>,
@@ -178,8 +179,11 @@ impl ImportService {
     }
 }
 
-fn read_session(connection: &Connection, request: SessionRequest) -> Result<Session, ImportError> {
-    let (source_id, source, start, end): (i64, String, i64, i64) = connection
+pub(super) fn session_bounds(
+    connection: &Connection,
+    anchor: i64,
+) -> Result<(i64, String, i64, i64), ImportError> {
+    connection
         .query_row(
             &format!(
                 "{GROUPS}
@@ -188,11 +192,20 @@ fn read_session(connection: &Connection, request: SessionRequest) -> Result<Sess
             WHERE group_id = (SELECT group_id FROM grouped WHERE id = ?1)
             GROUP BY grouped.source_id"
             ),
-            params![request.anchor, GAP_MS],
+            params![anchor, GAP_MS],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .optional()?
-        .ok_or(ImportError::VisitUnavailable)?;
+        .ok_or(ImportError::VisitUnavailable)
+}
+
+fn read_session(connection: &Connection, request: SessionRequest) -> Result<Session, ImportError> {
+    let (source_id, source, start, end) = session_bounds(connection, request.anchor)?;
+    let anchor_visit = connection.query_row(
+        "SELECT id, visited_at_ms, safe_url, title FROM visits WHERE id = ?1",
+        [request.anchor],
+        read_visit,
+    )?;
     let recent = connection.query_row(
         "SELECT id, visited_at_ms, safe_url, title FROM visits
         WHERE source_id = ?1 AND visited_at_ms = ?2 ORDER BY id DESC LIMIT 1",
@@ -265,6 +278,7 @@ fn read_session(connection: &Connection, request: SessionRequest) -> Result<Sess
         start,
         end,
         recent,
+        anchor_visit,
         visits,
         resources,
         selected_url,

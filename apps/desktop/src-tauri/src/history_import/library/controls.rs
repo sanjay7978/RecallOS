@@ -164,9 +164,11 @@ impl Scope {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Deletion {
     pub token: String,
     pub count: usize,
+    pub note_count: usize,
 }
 
 pub(super) struct PendingDeletion {
@@ -177,6 +179,7 @@ pub(super) struct PendingDeletion {
     predicate: &'static str,
     values: Vec<Value>,
     count: usize,
+    note_count: usize,
 }
 
 fn count_matches(
@@ -188,6 +191,20 @@ fn count_matches(
         &format!("SELECT count(*) FROM visits WHERE {predicate}"),
         rusqlite::params_from_iter(values),
         |row| row.get::<_, i64>(0).map(|count| count as usize),
+    )
+}
+
+fn affected_notes(predicate: &str) -> String {
+    format!(
+        "SELECT note_id FROM note_evidence WHERE visit_id IN
+             (SELECT id FROM visits WHERE {predicate})"
+    )
+}
+
+fn has_notes(connection: &Connection) -> Result<bool, ImportError> {
+    Ok(
+        read_schema_version(connection).map_err(|_| ImportError::LibraryUnavailable)?
+            >= super::notes::NOTES_SCHEMA_VERSION,
     )
 }
 
@@ -207,6 +224,18 @@ impl ImportService {
         }
         let revision = data_version(&tx)?;
         let count = count_matches(&tx, predicate, &values)?;
+        let note_count = if has_notes(&tx)? {
+            tx.query_row(
+                &format!(
+                    "SELECT count(*) FROM notes WHERE id IN ({})",
+                    affected_notes(predicate)
+                ),
+                rusqlite::params_from_iter(&values),
+                |row| row.get::<_, i64>(0),
+            )? as usize
+        } else {
+            0
+        };
         let token = Uuid::new_v4().to_string();
         if count > 0 {
             self.deletion = Some(PendingDeletion {
@@ -217,9 +246,14 @@ impl ImportService {
                 predicate,
                 values,
                 count,
+                note_count,
             });
         }
-        Ok(Deletion { token, count })
+        Ok(Deletion {
+            token,
+            count,
+            note_count,
+        })
     }
 
     pub fn cancel_deletion(&mut self, window: &str, token: &str) {
@@ -241,6 +275,20 @@ impl ImportService {
         let connection = self.connection.as_mut().ok_or(ImportError::StalePreview)?;
         let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         if pending.expires <= Instant::now() || data_version(&tx)? != pending.revision {
+            return Err(ImportError::StalePreview);
+        }
+        let deleted_notes = if has_notes(&tx)? {
+            tx.execute(
+                &format!(
+                    "DELETE FROM notes WHERE id IN ({})",
+                    affected_notes(pending.predicate)
+                ),
+                rusqlite::params_from_iter(&pending.values),
+            )?
+        } else {
+            0
+        };
+        if deleted_notes != pending.note_count {
             return Err(ImportError::StalePreview);
         }
         let deleted = tx.execute(
