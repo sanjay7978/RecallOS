@@ -32,12 +32,14 @@ Keep one database in the per-user application data directory. Use a bundled, pin
 | --- | --- |
 | `sources` | Integer ID, unique (kind, namespace), created time. Represents one export lineage. |
 | `imports` | ID, source FK, interval, import time, format version, partial flag. Keep only batches that contributed visits. |
-| `visits` | Integer ID, source FK, first import FK, visit key, visited time, safe URL, normalized host, optional title. Unique (source ID, visit key). Enforce matching source with a composite import FK. |
+| `visits` | Integer ID, source FK, first import FK, visit key, visited time, safe URL, normalized host and path, optional title. Unique (source ID, visit key). Enforce matching source with a composite import FK. Deleted visit IDs are never reassigned to a new visit. |
 | `visit_fts` | FTS5 rowid equals visit ID. Approved title, host and path only. Maintain with insert/delete triggers in the same transaction. Immutable visits. Rebuild from visits. |
 | `notes` | ID, kind (decision, rejection, question, next step), user text, created and edited times. No machine-authored claims. |
 | `note_evidence` | Composite key (note ID, visit ID), indexed reverse lookup. Require at least one surviving citation at creation and edit. |
 
 Store times as UTC milliseconds and render in the selected local zone. Index visits by (source ID, time, ID), (host, time) and (time, ID). A visit is the evidence unit. Keep repeated visits even when stripped URLs coincide. No independent page, project, chunk or graph tables yet.
+
+The schema opener uses SQLite's `user_version` and applies pending migrations in one transaction. It rejects unversioned databases containing an existing schema. FTS5 reads approved title, host and path from `visits` as its external content. The index can be rebuilt from those rows.
 
 **Import.** Within one transaction insert new visits, skip matching keys with the same time and safe URL, preserve original titles and abort on conflicting time or URL. Roll back on cancellation or failure. Remove empty batches. An extension reinstall can reset the namespace. Warn about potential overlap when introducing another source. Do not merge by URL alone.
 

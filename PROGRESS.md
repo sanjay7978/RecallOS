@@ -1,6 +1,14 @@
 # RecallOS progress
 
-**2026-12-22 · M0 and M1 complete · M2 pending.**
+**2026-12-22 · M0–M2 complete on the M2 branch · M3 pending.**
+
+## M2 SQLite schema
+
+- Added version 1 for sources, imports, immutable visits and FTS5. The storage opener enables foreign keys, applies pending migrations atomically and rejects unsupported versions and unversioned nonempty databases. The existing desktop diagnostic still uses an in-memory database.
+- Added seven tests using temporary files and synthetic visits. They cover migration and reopen, schema rejection, foreign keys across sources and imports, immutable visits, deduplication and revisits, rollback, FTS rebuild, and deletion across reopen.
+- `cargo test --offline --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml` passed all nine tests, including the two M1 regressions. `cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check` and `git diff --check` passed.
+- `cargo build --offline --locked --release --features tauri/custom-protocol --manifest-path apps/desktop/src-tauri/Cargo.toml` built an arm64 desktop executable.
+- Library creation at the application level, import validation, preview, and the search UI await their assigned milestones.
 
 ## M1 desktop foundation
 

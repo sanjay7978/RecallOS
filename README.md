@@ -6,7 +6,7 @@ RecallOS is a local-first desktop project for recovering context from past resea
 
 ## Current status
 
-The Apple Silicon desktop foundation is ready. The app runs an in-memory SQLite FTS5 check and confirms that its webview blocks a restricted command. History import, persistent storage, and session recovery are on the roadmap.
+The Apple Silicon app runs an in-memory SQLite FTS5 check and confirms that its webview blocks a restricted command. The storage layer has a tested schema for sources, imports, visits and FTS5. The app will start using that schema when the import workflow is implemented.
 
 ## Build locally
 
