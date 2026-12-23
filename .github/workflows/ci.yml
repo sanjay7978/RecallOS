@@ -49,13 +49,14 @@ jobs:
           pnpm --filter @recallos/extension typecheck
           pnpm --filter @recallos/extension test
           pnpm --filter @recallos/extension build
-      - name: Test unpacked exporter in Chromium
+      - name: Install Chromium for exporter acceptance
         if: runner.os == 'Linux'
-        run: |
-          pnpm --filter @recallos/extension exec playwright install --with-deps chromium --no-shell
-          pnpm --filter @recallos/extension test:browser
+        run: pnpm --filter @recallos/extension exec playwright install --with-deps chromium --no-shell
       - name: Test Rust storage
         run: cargo test --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Verify browser download through desktop recovery
+        if: runner.os == 'Linux'
+        run: ./scripts/test-mvp-acceptance.sh
       - name: Build macOS release executable
         if: runner.os == 'macOS'
         run: cargo build --locked --release --features tauri/custom-protocol --manifest-path apps/desktop/src-tauri/Cargo.toml

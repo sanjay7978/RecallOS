@@ -77,7 +77,7 @@ Resume Anything shows the recorded visits and your own statements. The deletion 
 
 ## Contributing
 
-Read the [contribution guide](CONTRIBUTING.md) for the pull request workflow and the [security policy](SECURITY.md) for private vulnerability reporting.
+Read the [contribution guide](CONTRIBUTING.md) for the pull request workflow, [MVP acceptance](docs/MVP-ACCEPTANCE.md) for the browser-to-desktop test, and the [security policy](SECURITY.md) for private vulnerability reporting.
 
 ## Copyright
 
