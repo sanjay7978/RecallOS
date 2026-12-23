@@ -391,4 +391,6 @@ fn write_import(
 }
 
 #[cfg(test)]
+mod acceptance_perf;
+#[cfg(test)]
 mod tests;
