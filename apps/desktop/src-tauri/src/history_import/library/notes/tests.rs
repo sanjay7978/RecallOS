@@ -302,3 +302,159 @@ fn failed_visit_deletion_restores_notes_and_every_citation() {
         [1, 2]
     );
 }
+
+#[test]
+#[ignore = "requires the disposable Chromium download at RECALLOS_ACCEPTANCE_EXPORT"]
+fn browser_download_acceptance() {
+    use crate::history_import::SessionRequest;
+    use crate::history_import::contract::read_export;
+    use std::{env, path::PathBuf, time::Instant};
+
+    const QUARTZ: &str = "https://example.com/guides/quartz";
+    const FLINT: &str = "https://docs.example.com/guides/flint";
+    const RETURN: &str = "https://docs.example.com/guides/return";
+    let export =
+        PathBuf::from(env::var_os("RECALLOS_ACCEPTANCE_EXPORT").expect(
+            "set RECALLOS_ACCEPTANCE_EXPORT to the exact output of the Chromium smoke test",
+        ));
+    assert!(
+        export.is_absolute(),
+        "the test artifact path must be absolute"
+    );
+    let artifact =
+        read_export(&export).expect("the browser download must pass contract validation");
+    assert!(
+        artifact
+            .visits
+            .iter()
+            .map(|visit| visit.safe_url.as_str())
+            .eq([QUARTZ, FLINT, QUARTZ, RETURN]),
+        "the acceptance run requires the synthetic smoke-test download"
+    );
+
+    let workspace = Workspace::new();
+    let mut service = ImportService::new(workspace.library());
+    let start = Instant::now();
+    let preview = service.preview("main", &export).unwrap();
+    assert!(!workspace.db().exists(), "preview must not persist visits");
+    let first = service.confirm("main", &preview.token, true).unwrap();
+    eprintln!(
+        "browser artifact preview and first commit: {:?}",
+        start.elapsed()
+    );
+    assert_eq!(first.inserted, 4);
+    assert_eq!(first.already_imported, 0);
+    let preview = service.preview("main", &export).unwrap();
+    let replay = service.confirm("main", &preview.token, true).unwrap();
+    assert_eq!((replay.inserted, replay.already_imported), (0, 4));
+    drop(service);
+
+    let mut service = ImportService::new(workspace.library());
+    let search = |service: &mut ImportService, query: &str| {
+        serde_json::to_value(
+            service
+                .search(Search {
+                    query: query.into(),
+                    ..Search::default()
+                })
+                .unwrap(),
+        )
+        .unwrap()
+    };
+    let start = Instant::now();
+    let quartz = search(&mut service, "Quartz");
+    eprintln!("first search after reopening: {:?}", start.elapsed());
+    assert_eq!(quartz["matches"], 2);
+    let anchor = quartz["rows"][0]["id"].as_i64().unwrap();
+    let flint = search(&mut service, "Flint")["rows"][0]["id"]
+        .as_i64()
+        .unwrap();
+    let later = search(&mut service, "later")["rows"][0]["id"]
+        .as_i64()
+        .unwrap();
+    assert!(service.session_notes(later, 0).unwrap().notes.is_empty());
+
+    let start = Instant::now();
+    let session = serde_json::to_value(
+        service
+            .session(SessionRequest {
+                anchor,
+                visit_page: 0,
+                resource_page: 0,
+                resource_visit: None,
+            })
+            .unwrap(),
+    )
+    .unwrap();
+    eprintln!("first session page: {:?}", start.elapsed());
+    assert_eq!(
+        (
+            session["visitCount"].as_u64(),
+            session["resourceCount"].as_u64()
+        ),
+        (Some(3), Some(2))
+    );
+    assert_eq!(session["recent"]["url"], QUARTZ);
+
+    let rejection = "Set aside the alternate option after comparing the documented trade-offs.";
+    let question = "Which option starts faster in a clean profile?";
+    service
+        .save_note(draft(NoteKind::Rejection, rejection, &[anchor, flint]))
+        .unwrap();
+    service
+        .save_note(draft(NoteKind::Question, question, &[anchor]))
+        .unwrap();
+    drop(service);
+
+    let mut service = ImportService::new(workspace.library());
+    let start = Instant::now();
+    let notes = service.session_notes(anchor, 0).unwrap().notes;
+    eprintln!("cited-note recovery after reopening: {:?}", start.elapsed());
+    assert_eq!(notes.len(), 2);
+    for (kind, body, urls) in [
+        (NoteKind::Rejection, rejection, &[FLINT, QUARTZ][..]),
+        (NoteKind::Question, question, &[QUARTZ][..]),
+    ] {
+        let note = notes.iter().find(|note| note.kind == kind).unwrap();
+        assert_eq!(note.body, body);
+        assert_eq!(
+            note.citations
+                .iter()
+                .map(|citation| citation.url.as_str())
+                .collect::<Vec<_>>(),
+            urls
+        );
+        for citation in &note.citations {
+            assert!(citation.in_session);
+            assert_eq!(service.resource_url(citation.id).unwrap(), citation.url);
+        }
+    }
+    assert!(service.session_notes(later, 0).unwrap().notes.is_empty());
+
+    let start = Instant::now();
+    let deletion = service
+        .preview_deletion(
+            "main",
+            Scope::Host {
+                host: "example.com".into(),
+            },
+        )
+        .unwrap();
+    assert_eq!((deletion.count, deletion.note_count), (2, 2));
+    service.confirm_deletion("main", &deletion.token).unwrap();
+    drop(service);
+
+    let mut service = ImportService::new(workspace.library());
+    assert_eq!(search(&mut service, "Quartz")["matches"], 0);
+    assert_eq!(search(&mut service, "Flint")["matches"], 1);
+    assert!(matches!(
+        service.resource_url(anchor),
+        Err(ImportError::VisitUnavailable)
+    ));
+    assert!(service.session_notes(flint, 0).unwrap().notes.is_empty());
+    assert!(service.session_notes(later, 0).unwrap().notes.is_empty());
+    eprintln!(
+        "host deletion and reopened verification: {:?}",
+        start.elapsed()
+    );
+}

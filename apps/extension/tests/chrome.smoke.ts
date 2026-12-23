@@ -1,13 +1,24 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { chromium, type BrowserContext } from "playwright";
 import manifest from "../.output/chrome-mv3/manifest.json" with { type: "json" };
 
+const syntheticVisits = [
+  { visitKey: "1", visitedAtMs: Date.UTC(2026, 5, 1, 12), safeUrl: "https://example.com/guides/quartz", title: "Synthetic Quartz comparison" },
+  { visitKey: "2", visitedAtMs: Date.UTC(2026, 5, 1, 12, 8), safeUrl: "https://docs.example.com/guides/flint", title: "Synthetic Flint alternative" },
+  { visitKey: "3", visitedAtMs: Date.UTC(2026, 5, 1, 12, 15), safeUrl: "https://example.com/guides/quartz", title: "Synthetic Quartz comparison" },
+  { visitKey: "4", visitedAtMs: Date.UTC(2026, 5, 1, 13, 15), safeUrl: "https://docs.example.com/guides/return", title: "Synthetic later research" },
+];
+
 test("production Chrome bundle limits permissions and reviews and discards synthetic exports", { timeout: 45_000 }, async () => {
+  const acceptanceExport = process.env.RECALLOS_ACCEPTANCE_EXPORT;
+  if (acceptanceExport !== undefined) {
+    assert.ok(isAbsolute(acceptanceExport), "RECALLOS_ACCEPTANCE_EXPORT must be an absolute test artifact path");
+  }
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.incognito, "not_allowed");
   assert.deepEqual(manifest.permissions, ["storage"]);
@@ -46,7 +57,7 @@ test("production Chrome bundle limits permissions and reviews and discards synth
     // Chrome owns the permission prompt. Replace only the page's history and
     // permission APIs for the synthetic interaction. The worker and its
     // actual Chrome permission/storage APIs are untouched.
-    await page.addInitScript(() => {
+    await page.addInitScript(visits => {
       if (location.protocol !== "chrome-extension:") return;
       const state = { granted: false, reads: 0, allow: false, hang: false, removes: 0 };
       Object.defineProperty(globalThis, "recallosTest", { value: state });
@@ -54,12 +65,13 @@ test("production Chrome bundle limits permissions and reviews and discards synth
         search: async () => {
           state.reads += 1;
           if (state.hang) return new Promise(() => {});
-          return [{ url: "https://example.com/guides/test?dummy=token#junk", title: "Synthetic guide" }];
+          return [...new Map(visits.map(visit => [visit.safeUrl, visit.title])).entries()]
+            .map(([url, title]) => ({ url: url + "?dummy=token#junk", title }));
         },
-        getVisits: async () => [
-          { visitId: "1", visitTime: Date.UTC(2026, 5, 1, 12), isLocal: true },
-          { visitId: "2", visitTime: Date.UTC(2026, 5, 1, 12), isLocal: false },
-        ],
+        getVisits: async ({ url }) => visits
+          .filter(visit => url.startsWith(visit.safeUrl + "?"))
+          .map(visit => ({ visitId: visit.visitKey, visitTime: visit.visitedAtMs, isLocal: true }))
+          .concat([{ visitId: "99", visitTime: visits[0].visitedAtMs, isLocal: false }]),
       };
       for (const api of new Set([chrome, globalThis.browser].filter(Boolean))) {
         api.permissions.request = async () => state.granted = state.allow;
@@ -71,7 +83,7 @@ test("production Chrome bundle limits permissions and reviews and discards synth
         };
         Object.defineProperty(api, "history", { value: history });
       }
-    });
+    }, syntheticVisits);
     await page.goto(origin + "/export.html");
     await page.getByText("Choose the history you want to review.").waitFor();
     const limited = await context.newPage();
@@ -80,7 +92,7 @@ test("production Chrome bundle limits permissions and reviews and discards synth
     await limited.close();
     await page.getByLabel("Start (local time)").fill("2026-05-31T00:00");
     await page.getByLabel("End, excluded (local time)").fill("2026-06-03T00:00");
-    await page.getByLabel("Exact hosts").fill("example.com");
+    await page.getByLabel("Exact hosts").fill("example.com, docs.example.com");
     const prepare = page.getByRole("button", { name: "Prepare preview" });
     await prepare.click();
     await page.getByText("History permission was denied. No history was exported.").waitFor();
@@ -96,16 +108,14 @@ test("production Chrome bundle limits permissions and reviews and discards synth
     }
     assert.equal(await page.evaluate(() => globalThis.recallosTest.granted), false);
     assert.equal(await page.evaluate(() => globalThis.recallosTest.removes), 1);
-    assert.match(await page.locator("#visits").innerText(), /Synthetic guide · https:\/\/example\.com\/guides\/test/);
+    assert.match(await page.locator("#visits").innerText(), /Synthetic Quartz comparison · https:\/\/example\.com\/guides\/quartz/);
     assert.doesNotMatch(await page.locator("#visits").innerText(), /dummy|junk/);
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download reviewed export" }).click();
     const download = await downloadPromise;
-    const exported = JSON.parse(await readFile(await download.path(), "utf8"));
-    assert.deepEqual(exported.visits, [{
-      visitKey: "1", visitedAtMs: Date.UTC(2026, 5, 1, 12),
-      safeUrl: "https://example.com/guides/test", title: "Synthetic guide",
-    }]);
+    const downloadBytes = await readFile(await download.path());
+    const exported = JSON.parse(downloadBytes.toString("utf8"));
+    assert.deepEqual(exported.visits, syntheticVisits);
 
     await page.evaluate(() => { globalThis.recallosTest.hang = true; });
     await prepare.click();
@@ -125,6 +135,11 @@ test("production Chrome bundle limits permissions and reviews and discards synth
     assert.equal(await worker.evaluate(() => chrome.permissions.contains({ permissions: ["history"] })), false);
     assert.deepEqual(errors, []);
     assert.equal(externalRequests, 0);
+    if (acceptanceExport !== undefined) {
+      // Hand the exact reviewed bytes to the Rust acceptance test. The caller
+      // supplies a fresh path in a disposable directory.
+      await writeFile(acceptanceExport, downloadBytes, { flag: "wx", mode: 0o600 });
+    }
   } finally {
     try {
       await context?.close();
